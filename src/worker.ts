@@ -1,16 +1,17 @@
 import "temporal-polyfill-lite/global";
-import { EmojiFormatter } from "@evnt/pretty";
 import type { OpenEvnt } from "@evnt/types";
-import { parseIntent, type Intent } from "./lib/intent.ts";
+import { parseCalendarIntent, parseIntent, type Intent } from "./lib/intent.ts";
 import { fetchEventData } from "./lib/resolve-data.ts";
-import { getRedirectablesForIntent } from "./utils/instance-list.ts";
+import { getRedirectablesForIntent, type Redirectable } from "./utils/instance-list.ts";
 import { inferShareLink } from "./utils/inferShareLink.ts";
+import { renderCalendar } from "./calendar.ts";
 import { renderDocument } from "./render/document.ts";
 import { renderHome } from "./render/home.ts";
 import { renderPicker } from "./render/picker.ts";
 import { escapeScriptText } from "./render/escape.ts";
 import {
 	eventSplash,
+	eventSummary,
 	majorityTimezone,
 	renderEventMeta,
 	renderEventTitle,
@@ -42,13 +43,74 @@ const redirectScript = (intent: Intent): string => {
 	return `\t\t<script>try{var u=localStorage.getItem(${escapeScriptText(JSON.stringify(PREFERENCE_KEY))});if(u)location.replace(u+"?"+${escapeScriptText(JSON.stringify(query))})}catch(e){}</script>\n`;
 };
 
-/** `/event` and the legacy `?action=view-event` render the same page as `/e`. */
-const canonicalUrl = (origin: string, intent: Intent): string => {
+const sourceQuery = (intent: Intent): string => {
 	const params = new URLSearchParams();
 	if (intent.at) params.set("at", intent.at);
 	if (intent.url) params.set("url", intent.url);
 	const query = params.toString();
-	return `${origin}/e${query ? `?${query}` : ""}`;
+	return query ? `?${query}` : "";
+};
+
+/** `/event` and the legacy `?action=view-event` render the same page as `/e`. */
+const canonicalUrl = (origin: string, intent: Intent): string =>
+	`${origin}/e${sourceQuery(intent)}`;
+
+const calendarPath = (intent: Intent): string => `/e.ics${sourceQuery(intent)}`;
+
+const calendarCard = (intent: Intent): Redirectable => ({
+	url: calendarPath(intent),
+	title: "Add to calendar",
+	label: "Download .ics",
+	faviconUrl:
+		"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%F0%9F%93%85</text></svg>",
+	faviconRadius: 0,
+});
+
+const filenameHeader = (name: string): string => {
+	const slug =
+		name
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, "-")
+			.replace(/^-|-$/g, "")
+			.slice(0, 60) || "event";
+	return `attachment; filename="${slug}.ics"; filename*=UTF-8''${encodeURIComponent(name)}.ics`;
+};
+
+const handleCalendar = async (request: Request, url: URL, intent: Intent): Promise<Response> => {
+	const source = intent.at ?? intent.url;
+	if (!source) return new Response("No event in this link.", { status: 404 });
+
+	let data: OpenEvnt | null = null;
+	try {
+		data = await fetchEventData(intent);
+	} catch (err) {
+		console.error("Error fetching event data:", err);
+	}
+	if (!data) return new Response("Event not found.", { status: 404 });
+
+	const language = requestLanguage(request, url);
+	const timezone =
+		url.searchParams.get("timezone") ??
+		url.searchParams.get("tz") ??
+		majorityTimezone(data) ??
+		"UTC";
+	const name = renderEventTitle(data, language);
+
+	return new Response(
+		renderCalendar(data, {
+			language,
+			uid: source,
+			url: canonicalUrl(url.origin, intent),
+			description: eventSummary(data, language, timezone).join(" · "),
+		}),
+		{
+			headers: {
+				"Content-Type": "text/calendar; charset=utf-8",
+				"Content-Disposition": filenameHeader(name),
+				"Cache-Control": "public, max-age=300",
+			},
+		},
+	);
 };
 
 const handlePicker = async (request: Request, url: URL, intent: Intent): Promise<Response> => {
@@ -67,13 +129,7 @@ const handlePicker = async (request: Request, url: URL, intent: Intent): Promise
 		"UTC";
 
 	const name = data ? renderEventTitle(data, language) : null;
-	const summary = data
-		? new EmojiFormatter({ ...EmojiFormatter.emojiDefaults, language, timezone }).formatEvent(data)
-		: "";
-
-	// The formatter leads with the event name, which the picker shows as its heading.
-	const lines = summary.split("\n").filter((line) => line.trim());
-	const details = lines[0] === name ? lines.slice(1) : lines;
+	const details = data ? eventSummary(data, language, timezone) : [];
 
 	const isDiscord = request.headers.get("User-Agent")?.includes("Discordbot") ?? false;
 
@@ -89,14 +145,18 @@ const handlePicker = async (request: Request, url: URL, intent: Intent): Promise
 				redirectScript(intent) +
 				renderSourceLinks(canonical, intent) +
 				(data
-					? renderEventMeta({ data, language, timezone, isDiscord, description, canonical })
+					? `\t\t<link rel="alternate" type="text/calendar" href="${calendarPath(intent)}" />\n` +
+						renderEventMeta({ data, language, timezone, isDiscord, description, canonical })
 					: ""),
 			body: renderPicker({
 				hasSource: !!(intent.at || intent.url),
 				name,
 				details,
 				banner: data ? eventSplash(data, language) : null,
-				redirectables: getRedirectablesForIntent(intent),
+				redirectables: [
+					...getRedirectablesForIntent(intent),
+					...(data ? [calendarCard(intent)] : []),
+				],
 			}),
 		}),
 	);
@@ -119,6 +179,9 @@ const handleHome = (url: URL): Response => {
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const url = new URL(request.url);
+
+		const calendarIntent = parseCalendarIntent(url);
+		if (calendarIntent) return handleCalendar(request, url, calendarIntent);
 
 		const intent = parseIntent(url);
 		if (intent) return handlePicker(request, url, intent);

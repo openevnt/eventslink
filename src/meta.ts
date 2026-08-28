@@ -1,5 +1,5 @@
 import type { OpenEvnt, SplashMediaComponent } from "@evnt/types";
-import { DiscordFormatter } from "@evnt/pretty";
+import { DiscordFormatter, EmojiFormatter } from "@evnt/pretty";
 import { TranslationsUtil } from "@evnt/translations";
 import { schemaOrg } from "@evnt/convert/schema-org";
 import { escapeHtml, escapeScriptText } from "./render/escape.ts";
@@ -102,6 +102,18 @@ export const renderSourceLinks = (
 
 export const renderEventTitle = (data: OpenEvnt, language: string): string =>
 	TranslationsUtil.translate(data.name, [language]) ?? "Event";
+
+/** The formatter leads with the event name, which every surface renders separately. */
+export const eventSummary = (data: OpenEvnt, language: string, timezone: string): string[] => {
+	const summary = new EmojiFormatter({
+		...EmojiFormatter.emojiDefaults,
+		language,
+		timezone,
+	}).formatEvent(data);
+
+	const lines = summary.split("\n").filter((line) => line.trim());
+	return lines[0] === renderEventTitle(data, language) ? lines.slice(1) : lines;
+};
 
 export const renderEventMeta = ({
 	data,
