@@ -89,11 +89,6 @@ const handleCalendar = async (request: Request, url: URL, intent: Intent): Promi
 	if (!data) return new Response("Event not found.", { status: 404 });
 
 	const language = requestLanguage(request, url);
-	const timezone =
-		url.searchParams.get("timezone") ??
-		url.searchParams.get("tz") ??
-		majorityTimezone(data) ??
-		"UTC";
 	const name = renderEventTitle(data, language);
 
 	return new Response(
@@ -101,7 +96,6 @@ const handleCalendar = async (request: Request, url: URL, intent: Intent): Promi
 			language,
 			uid: source,
 			url: canonicalUrl(url.origin, intent),
-			description: eventSummary(data, language, timezone).join(" · "),
 		}),
 		{
 			headers: {
