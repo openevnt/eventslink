@@ -26,10 +26,10 @@ const extractTimezone = (partialDate: string): string | null => {
 
 export const majorityTimezone = (event: OpenEvnt): string | null => {
 	const counts = new Map<string, number>();
-	for (const instance of event.instances ?? []) {
+	for (const occurrence of event.occurrences ?? []) {
 		const tz =
-			extractTimezone(instance.start?.toString() ?? "") ??
-			extractTimezone(instance.end?.toString() ?? "");
+			extractTimezone(occurrence.start?.toString() ?? "") ??
+			extractTimezone(occurrence.end?.toString() ?? "");
 		if (tz) counts.set(tz, (counts.get(tz) ?? 0) + 1);
 	}
 	let best: { tz: string; count: number } | null = null;
@@ -45,9 +45,9 @@ const splashComponent = (data: OpenEvnt) => {
 	);
 
 	return (
-		components?.find((c) => c.roles.includes("ogembed")) ??
-		components?.find((c) => c.roles.includes("embed")) ??
-		components?.find((c) => c.roles.includes("poster")) ??
+		components?.find((c) => c.roles?.includes("ogembed")) ??
+		components?.find((c) => c.roles?.includes("embed")) ??
+		components?.find((c) => c.roles?.includes("poster")) ??
 		components?.[0]
 	);
 };
@@ -70,9 +70,7 @@ export const eventSplash = (data: OpenEvnt, language: string): Splash | null => 
 		url: source.url,
 		mimeType: source.mimeType,
 		dimensions: source.dimensions,
-		alt: component?.media.alt
-			? (TranslationsUtil.translate(component.media.alt, [language]) ?? undefined)
-			: undefined,
+		alt: TranslationsUtil.translate(component?.media.alt, [language]) || undefined,
 	};
 };
 
@@ -101,7 +99,7 @@ export const renderSourceLinks = (
 	(source.at ? `\t\t<link rel="alternate" href="${escapeHtml(source.at)}" />\n` : "");
 
 export const renderEventTitle = (data: OpenEvnt, language: string): string =>
-	TranslationsUtil.translate(data.name, [language]) ?? "Event";
+	TranslationsUtil.translate(data.name, [language]) || "Event";
 
 /** The formatter leads with the event name, which every surface renders separately. */
 export const eventSummary = (data: OpenEvnt, language: string, timezone: string): string[] => {
@@ -130,7 +128,7 @@ export const renderEventMeta = ({
 
 	const splash = eventSplash(data, language);
 
-	const jsonld = schemaOrg.to!(data, { language, timezone });
+	const jsonld = JSON.stringify(schemaOrg.to(data, { language, timezone }));
 
 	return (
 		meta({ name: "twitter:card", content: splash ? "summary_large_image" : "summary" }) +

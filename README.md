@@ -32,12 +32,22 @@ Optional, affecting how the event summary and metadata are rendered:
 
 - `language` (or `lang`): a BCP 47 tag, defaulting to the request's `Accept-Language`
 - `timezone` (or `tz`): an IANA zone, defaulting to the most common zone across the
-  event's instances, then UTC
+  event's occurrences, then UTC
 
 Examples:
 
 - https://eventsl.ink/e?at=at://did:plc:example/community.lexicon.calendar.event/3kxyz
 - https://eventsl.ink/event?url=https://deniz.blue/events-data/events/2026/foss/fosdem26.json
+
+- Show an index: `/index`
+
+Search parameters for index links:
+
+- `url`: an HTTP URL pointing to an Open Evnt Index
+
+Example:
+
+- https://eventsl.ink/index?url=https://deniz.blue/events-data/index.json
 
 ## Applications
 

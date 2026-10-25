@@ -40,7 +40,8 @@
 				"home",
 				"event:at?collection=directory.evnt.event",
 				"event:at?collection=community.lexicon.calendar.event",
-				"event:https"
+				"event:https",
+				"index:https"
 			]
 		}
 	]

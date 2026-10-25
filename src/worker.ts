@@ -1,14 +1,20 @@
 import "temporal-polyfill-lite/global";
 import type { OpenEvnt } from "@evnt/types";
-import { parseCalendarIntent, parseIntent, type Intent } from "./lib/intent.ts";
-import { fetchEventData } from "./lib/resolve-data.ts";
+import {
+	parseCalendarIntent,
+	parseIndexIntent,
+	parseIntent,
+	type EventIntent,
+	type IndexIntent,
+} from "./lib/intent.ts";
+import { fetchEventData, fetchIndexEventCount } from "./lib/resolve-data.ts";
 import { getRedirectablesForIntent, type Redirectable } from "./utils/instance-list.ts";
 import { inferShareLink } from "./utils/inferShareLink.ts";
 import { renderCalendar } from "./calendar.ts";
 import { renderDocument } from "./render/document.ts";
 import { renderHome } from "./render/home.ts";
 import { renderPicker } from "./render/picker.ts";
-import { escapeScriptText } from "./render/escape.ts";
+import { escapeHtml, escapeScriptText } from "./render/escape.ts";
 import {
 	eventSplash,
 	eventSummary,
@@ -38,12 +44,12 @@ const html = (body: string): Response =>
  * redirect has to happen in the document. Blocking in <head> means it runs
  * before the picker paints.
  */
-const redirectScript = (intent: Intent): string => {
+const redirectScript = (intent: EventIntent): string => {
 	const query = new URLSearchParams(intent as Record<string, string>).toString();
 	return `\t\t<script>try{var u=localStorage.getItem(${escapeScriptText(JSON.stringify(PREFERENCE_KEY))});if(u)location.replace(u+"?"+${escapeScriptText(JSON.stringify(query))})}catch(e){}</script>\n`;
 };
 
-const sourceQuery = (intent: Intent): string => {
+const sourceQuery = (intent: EventIntent): string => {
 	const params = new URLSearchParams();
 	if (intent.at) params.set("at", intent.at);
 	if (intent.url) params.set("url", intent.url);
@@ -52,12 +58,12 @@ const sourceQuery = (intent: Intent): string => {
 };
 
 /** `/event` and the legacy `?action=view-event` render the same page as `/e`. */
-const canonicalUrl = (origin: string, intent: Intent): string =>
+const canonicalUrl = (origin: string, intent: EventIntent): string =>
 	`${origin}/e${sourceQuery(intent)}`;
 
-const calendarPath = (intent: Intent): string => `/e.ics${sourceQuery(intent)}`;
+const calendarPath = (intent: EventIntent): string => `/e.ics${sourceQuery(intent)}`;
 
-const calendarCard = (intent: Intent): Redirectable => ({
+const calendarCard = (intent: EventIntent): Redirectable => ({
 	url: calendarPath(intent),
 	title: "Add to calendar",
 	label: "Download .ics",
@@ -76,7 +82,11 @@ const filenameHeader = (name: string): string => {
 	return `attachment; filename="${slug}.ics"; filename*=UTF-8''${encodeURIComponent(name)}.ics`;
 };
 
-const handleCalendar = async (request: Request, url: URL, intent: Intent): Promise<Response> => {
+const handleCalendar = async (
+	request: Request,
+	url: URL,
+	intent: EventIntent,
+): Promise<Response> => {
 	const source = intent.at ?? intent.url;
 	if (!source) return new Response("No event in this link.", { status: 404 });
 
@@ -107,7 +117,7 @@ const handleCalendar = async (request: Request, url: URL, intent: Intent): Promi
 	);
 };
 
-const handlePicker = async (request: Request, url: URL, intent: Intent): Promise<Response> => {
+const handlePicker = async (request: Request, url: URL, intent: EventIntent): Promise<Response> => {
 	let data: OpenEvnt | null = null;
 	try {
 		data = await fetchEventData(intent);
@@ -156,6 +166,37 @@ const handlePicker = async (request: Request, url: URL, intent: Intent): Promise
 	);
 };
 
+const handleIndex = async (url: URL, intent: IndexIntent): Promise<Response> => {
+	let count: number | null = null;
+	try {
+		count = await fetchIndexEventCount(intent.url);
+	} catch (err) {
+		console.error("Error fetching index:", err);
+	}
+
+	const host = URL.canParse(intent.url) ? new URL(intent.url).host : intent.url;
+	const name = `Events from ${host}`;
+	const details = count === null ? [] : [count === 1 ? "1 event" : `${count} events`];
+	const canonical = `${url.origin}/index?${new URLSearchParams({ url: intent.url })}`;
+
+	return html(
+		renderDocument({
+			title: name,
+			description: details[0],
+			head:
+				`\t\t<link rel="canonical" href="${escapeHtml(canonical)}" />\n` +
+				`\t\t<link rel="alternate" type="application/json" href="${escapeHtml(intent.url)}" />\n`,
+			body: renderPicker({
+				hasSource: true,
+				name,
+				details,
+				banner: null,
+				redirectables: getRedirectablesForIntent(intent),
+			}),
+		}),
+	);
+};
+
 const handleHome = (url: URL): Response => {
 	const input = url.searchParams.get("link") ?? "";
 	const shareLink = inferShareLink(input, url.origin);
@@ -179,6 +220,9 @@ export default {
 
 		const intent = parseIntent(url);
 		if (intent) return handlePicker(request, url, intent);
+
+		const indexIntent = parseIndexIntent(url);
+		if (indexIntent) return handleIndex(url, indexIntent);
 
 		if (url.pathname === "/") return handleHome(url);
 

@@ -20,13 +20,14 @@ const tryParseResourceUri = (uri: string) => {
 
 export const getRedirectablesForIntent = (intent: Intent | null): Redirectable[] => {
 	const intentType = intent?.type ?? null;
-	const hasUrl = intent?.type == "event" && !!intent.url;
-	const hasAt = intent?.type == "event" && !!intent.at;
-	const { repo, collection, rkey } = tryParseResourceUri(intent?.at || "") || {};
+	const at = intent?.type == "event" ? intent.at : undefined;
+	const hasUrl = !!intent?.url;
+	const hasAt = !!at;
+	const { repo, collection, rkey } = tryParseResourceUri(at || "") || {};
 
 	const replaceMap: Partial<Record<string, string>> = {
 		intent: intent ? new URLSearchParams(intent as Record<string, string>).toString() : "",
-		aturi: intent?.at || "",
+		aturi: at || "",
 		"aturi-repo": repo || "",
 		"aturi-collection": collection || "",
 		"aturi-rkey": rkey || "",
@@ -51,6 +52,8 @@ export const getRedirectablesForIntent = (intent: Intent | null): Redirectable[]
 						return true;
 					} else if (sourceKey.startsWith("http") && hasUrl) return true;
 				}
+
+				if (type === "index" && intentType === "index") return args.startsWith("http") && hasUrl;
 
 				return false;
 			});

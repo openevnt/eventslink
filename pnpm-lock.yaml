@@ -21,23 +21,23 @@ importers:
         specifier: ^2.0.3
         version: 2.0.3
       '@evnt/convert':
-        specifier: ^0.1.3
-        version: 0.1.3(ical.js@2.2.1)(zod@4.4.3)
+        specifier: ^0.2.0
+        version: 0.2.0(ical.js@2.2.1)
       '@evnt/partial-date':
-        specifier: ^0.1.2
-        version: 0.1.2
+        specifier: ^0.2.0
+        version: 0.2.0
       '@evnt/pretty':
-        specifier: ^0.1.2
-        version: 0.1.2
+        specifier: ^0.2.0
+        version: 0.2.0
       '@evnt/schema':
-        specifier: ^0.1.2
-        version: 0.1.2(zod@4.4.3)
+        specifier: ^0.2.0
+        version: 0.2.0
       '@evnt/translations':
-        specifier: ^0.1.2
-        version: 0.1.2
+        specifier: ^0.2.0
+        version: 0.2.0
       '@evnt/types':
-        specifier: ^0.1.2
-        version: 0.1.2
+        specifier: ^0.2.0
+        version: 0.2.0
       ical.js:
         specifier: ^2.2.1
         version: 2.2.1
@@ -305,11 +305,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@evnt/builder@0.1.2':
-    resolution: {integrity: sha512-RLZhHb5vvv0Sb5k3nq0fMgzCTP8yyN+QZH0tpRoRveGmlF7U7TFT1UISZLjTGrQlRpVVVIvVXBgD0fq3harVMw==}
-
-  '@evnt/convert@0.1.3':
-    resolution: {integrity: sha512-Ft5EN1IYN8vJsC7jAcEyHbLqJZ+YyYxo9i8v6TZ/AprnJi5A2hNzxsp3k82+5IG6pjqeO144jgxshPLRBeumbA==}
+  '@evnt/convert@0.2.0':
+    resolution: {integrity: sha512-mz5xWQi7Dyg5e5DZDo+YacTty5jKNPtaqRQSyDoR6s5cirRScTKqbPEHkvwhOR5QB5M47Yk2ZZ57EBmT1ZsIIw==}
     peerDependencies:
       domhandler: ^6.0.0
       htmlparser2: ^12.0.0
@@ -322,22 +319,20 @@ packages:
       ical.js:
         optional: true
 
-  '@evnt/partial-date@0.1.2':
-    resolution: {integrity: sha512-RmJ+jcQZgr8QOEdwTyLXjAzoNxDYfRs4cF+TbTCxxBFewKi0U3QIHG7P8BY3TqKHjYF9LJ2VV/CgMJfOIUshWg==}
+  '@evnt/partial-date@0.2.0':
+    resolution: {integrity: sha512-hS37f+XNgeGhBbBFt7grsR2nb4ZGF5BBPo1+DCQxMdtTClf8DGdGEQMdXX5KqNQjgsLaABIpkF4kSiXgW+L6nw==}
 
-  '@evnt/pretty@0.1.2':
-    resolution: {integrity: sha512-vwH+uDhnU5YmQCSKboqstYnHXfoNBMANxIfkn5Pjc2+7pLZt2BZt8Utj5EbQVvnEXVZ97PQ5uYngkzuJpCplVA==}
+  '@evnt/pretty@0.2.0':
+    resolution: {integrity: sha512-zuglrAL8jnXvYKhB+4zyLwJqnWqHjzoBWVVAnFlGPXZHZHxyy+ZHFXiTdKT++0uLL+iwMS7NNHEZ6WeMQLFhIQ==}
 
-  '@evnt/schema@0.1.2':
-    resolution: {integrity: sha512-FKfTHih6yxPKh28jfkbBMJ8r4yxC676ZcIPG/bYR+ABaAVKrydoVd3I0V5uyQ6mhQjJCqNNVlpR7iXeAMBhzTg==}
-    peerDependencies:
-      zod: ^4
+  '@evnt/schema@0.2.0':
+    resolution: {integrity: sha512-ODtNtFXmnNkaBuo79C0Jlk0nFpVoStktdbh6TXKncxBSXnOAkh2DSXhOBS0qsqP3TTqxi0N/7J9foEUZD7kvuA==}
 
-  '@evnt/translations@0.1.2':
-    resolution: {integrity: sha512-p+V/Zg0rfsq+yPbsm+vlFZ6rZXSf2VVZyGq8U9ekVlxQus6L21rQvmIFG7lRT4wRT7jUeMew8wWWMzqTKnqrow==}
+  '@evnt/translations@0.2.0':
+    resolution: {integrity: sha512-guVcs/pyW27pZ8oRrzHIMJc2Yh0Zly3Pbl06HNVjk8+v+gJqbn59avuH421rrp0Y43PwbAjj+MMTq6HfDGrPeg==}
 
-  '@evnt/types@0.1.2':
-    resolution: {integrity: sha512-P2zawTkdx/uWbk1Cv1m5q2klAha24ZS+UKjb0/VhWjRhup2xCcqUPt+1rsZsGz4fHSgcYbaQElNuU8NK0O9SDA==}
+  '@evnt/types@0.2.0':
+    resolution: {integrity: sha512-C7sq+XxryQwT2kz+679VolmPy3NItWkVKo9V2TdDqbzMUm8D5smQ8Ld5DWZAwWrcMDRTJ0aRJ17MNFniDol6bw==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -938,46 +933,34 @@ snapshots:
   '@esbuild/win32-x64@0.28.1':
     optional: true
 
-  '@evnt/builder@0.1.2':
+  '@evnt/convert@0.2.0(ical.js@2.2.1)':
     dependencies:
-      '@evnt/types': 0.1.2
-
-  '@evnt/convert@0.1.3(ical.js@2.2.1)(zod@4.4.3)':
-    dependencies:
-      '@evnt/builder': 0.1.2
-      '@evnt/partial-date': 0.1.2
-      '@evnt/schema': 0.1.2(zod@4.4.3)
-      '@evnt/translations': 0.1.2
-      '@evnt/types': 0.1.2
+      '@evnt/partial-date': 0.2.0
+      '@evnt/schema': 0.2.0
+      '@evnt/types': 0.2.0
     optionalDependencies:
       ical.js: 2.2.1
-    transitivePeerDependencies:
-      - zod
 
-  '@evnt/partial-date@0.1.2':
+  '@evnt/partial-date@0.2.0':
     dependencies:
-      '@evnt/types': 0.1.2
+      '@evnt/types': 0.2.0
 
-  '@evnt/pretty@0.1.2':
+  '@evnt/pretty@0.2.0':
     dependencies:
-      '@evnt/partial-date': 0.1.2
-      '@evnt/translations': 0.1.2
-      '@evnt/types': 0.1.2
+      '@evnt/partial-date': 0.2.0
+      '@evnt/translations': 0.2.0
+      '@evnt/types': 0.2.0
 
-  '@evnt/schema@0.1.2(zod@4.4.3)':
+  '@evnt/schema@0.2.0':
     dependencies:
-      '@evnt/partial-date': 0.1.2
-      '@evnt/translations': 0.1.2
-      '@evnt/types': 0.1.2
-      zod: 4.4.3
+      '@evnt/partial-date': 0.2.0
+      '@evnt/types': 0.2.0
 
-  '@evnt/translations@0.1.2':
+  '@evnt/translations@0.2.0':
     dependencies:
-      '@evnt/types': 0.1.2
+      '@evnt/types': 0.2.0
 
-  '@evnt/types@0.1.2':
-    optionalDependencies:
-      '@atcute/lexicons': 2.0.3
+  '@evnt/types@0.2.0': {}
 
   '@img/colour@1.1.0': {}
 

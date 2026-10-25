@@ -9,8 +9,8 @@ import {
 } from "@atcute/identity-resolver";
 import { Client, simpleFetchHandler } from "@atcute/client";
 import { type ParsedResourceUri, parseResourceUri } from "@atcute/lexicons";
-import { communityLexicon } from "@evnt/convert/community-lexicon";
-import { OpenEvntSchema } from "@evnt/schema";
+import { type CommunityLexiconEvent, communityLexicon } from "@evnt/convert/community-lexicon";
+import { OpenEvntValidator } from "@evnt/schema";
 import type { OpenEvnt } from "@evnt/types";
 import type {} from "@atcute/atproto";
 import type { AtprotoDid } from "@atcute/lexicons/syntax";
@@ -30,9 +30,7 @@ const actorResolver = new LocalActorResolver({
 	}),
 });
 
-export const fetchATProtoRecord = async (
-	aturi: ParsedResourceUri,
-): Promise<Record<string, unknown> | null> => {
+export const fetchATProtoRecord = async (aturi: ParsedResourceUri): Promise<unknown> => {
 	if (!aturi.collection || !aturi.rkey) return null;
 	const { pds } = await actorResolver.resolve(aturi.repo);
 
@@ -52,7 +50,21 @@ export const fetchATProtoRecord = async (
 
 	if (!res.ok) throw new Error(`Failed to fetch record: ${JSON.stringify(res)}`);
 
-	return res.data.value as Record<string, unknown>;
+	return res.data.value;
+};
+
+export const fetchIndexEventCount = async (url: string): Promise<number | null> => {
+	const res = await fetch(url);
+	if (!res.ok) return null;
+	const index = (await res.json()) as {
+		version?: unknown;
+		items?: unknown;
+		next?: unknown;
+		total?: unknown;
+	};
+	if (index.version !== 1 || !Array.isArray(index.items)) return null;
+	if (typeof index.total === "number") return index.total;
+	return index.next ? null : index.items.length;
 };
 
 export const fetchEventData = async (intent: {
@@ -63,11 +75,13 @@ export const fetchEventData = async (intent: {
 		const parsed = parseResourceUri(intent.at);
 		const record = await fetchATProtoRecord(parsed);
 		if (!record) return null;
-		return communityLexicon.from!(JSON.stringify(record), { did: parsed.repo as AtprotoDid });
+		return communityLexicon.from(record as CommunityLexiconEvent, {
+			did: parsed.repo as AtprotoDid,
+		});
 	} else if (intent.url) {
 		const res = await fetch(intent.url);
 		if (!res.ok) return null;
 		const json = await res.json();
-		return OpenEvntSchema.parse(json);
+		return OpenEvntValidator.parse(json);
 	} else return null;
 };

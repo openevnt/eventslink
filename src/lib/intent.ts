@@ -4,7 +4,12 @@ export type EventIntent = {
 	at?: string;
 };
 
-export type Intent = EventIntent;
+export type IndexIntent = {
+	type: "index";
+	url: string;
+};
+
+export type Intent = EventIntent | IndexIntent;
 
 const eventSource = (params: URLSearchParams): EventIntent => {
 	let intent: EventIntent = {
@@ -21,10 +26,15 @@ const eventSource = (params: URLSearchParams): EventIntent => {
 };
 
 /** The calendar representation of an event, e.g. `/e.ics?at=…`. */
-export const parseCalendarIntent = (url: URL): Intent | null =>
+export const parseCalendarIntent = (url: URL): EventIntent | null =>
 	url.pathname === "/e.ics" || url.pathname === "/event.ics" ? eventSource(url.searchParams) : null;
 
-export const parseIntent = (url: URL): Intent | null => {
+export const parseIndexIntent = (url: URL): IndexIntent | null => {
+	const source = url.searchParams.get("url");
+	return url.pathname === "/index" && source ? { type: "index", url: source } : null;
+};
+
+export const parseIntent = (url: URL): EventIntent | null => {
 	if (url.pathname === "/event" || url.pathname === "/e") return eventSource(url.searchParams);
 
 	// Legacy format
