@@ -41,7 +41,12 @@
 				"event:at?collection=directory.evnt.event",
 				"event:at?collection=community.lexicon.calendar.event",
 				"event:https",
-				"index:https"
+				"index:https",
+				"edit:at?collection=directory.evnt.event",
+				"edit:at?collection=community.lexicon.calendar.event",
+				"edit:https",
+				"edit:data",
+				"edit:new"
 			]
 		}
 	]

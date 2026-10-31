@@ -49,9 +49,36 @@ Example:
 
 - https://eventsl.ink/index?url=https://deniz.blue/events-data/index.json
 
+- Edit an event: `/edit`
+
+Search parameters for edit links:
+
+- `return`: required, an `https` or `http` address that receives the edited event
+- One of `at`, `url` or `data` (the event's JSON), or none of them for a new event
+- `state`: optional, handed back unchanged
+
+The picker lists the applications that can edit that kind of event and says where the
+changes go. The application then returns to `return` with the result in the URL fragment,
+form-encoded:
+
+- Saved: `#event=<event JSON>&state=<state>`
+- Cancelled: `#cancelled=true&state=<state>`
+
+When it was opened as a popup, it posts `{ type: "evnt-edit", event, state }` or
+`{ type: "evnt-edit", cancelled: true, state }` to its opener instead, with the origin of
+`return` as the target origin, and closes.
+
+Example:
+
+- https://eventsl.ink/edit?url=https://deniz.blue/events-data/2025/tr-cosplay/anatolian-legends.evnt.json&return=https://example.org/edited
+
 ## Applications
 
 If you have an application or a website that can handle event links, you can make a pull request to add it to the list of applications in `data/applications.json`.
+
+Editors list `edit:` capabilities next to the `event:` ones: `edit:https`,
+`edit:at?collection=<collection>`, `edit:data` for inline JSON and `edit:new` for a blank
+event. An edit link reaches the application as `?{intent}` with `type=edit`.
 
 If you have an Android application you can also add it to the `assetlinks.json` file.
 

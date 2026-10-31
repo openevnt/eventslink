@@ -1,9 +1,12 @@
 import "temporal-polyfill-lite/global";
 import type { OpenEvnt } from "@evnt/types";
+import { OpenEvntValidator } from "@evnt/schema";
 import {
 	parseCalendarIntent,
+	parseEditIntent,
 	parseIndexIntent,
 	parseIntent,
+	type EditIntent,
 	type EventIntent,
 	type IndexIntent,
 } from "./lib/intent.ts";
@@ -12,6 +15,7 @@ import { getRedirectablesForIntent, type Redirectable } from "./utils/instance-l
 import { inferShareLink } from "./utils/inferShareLink.ts";
 import { renderCalendar } from "./calendar.ts";
 import { renderDocument } from "./render/document.ts";
+import { renderEditPicker } from "./render/edit.ts";
 import { renderHome } from "./render/home.ts";
 import { renderPicker } from "./render/picker.ts";
 import { escapeHtml, escapeScriptText } from "./render/escape.ts";
@@ -197,6 +201,46 @@ const handleIndex = async (url: URL, intent: IndexIntent): Promise<Response> => 
 	);
 };
 
+const webHost = (address: string): string | null => {
+	if (!URL.canParse(address)) return null;
+	const parsed = new URL(address);
+	return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.host : null;
+};
+
+const eventToEdit = async (intent: EditIntent): Promise<OpenEvnt | null> => {
+	try {
+		if (intent.data) return OpenEvntValidator.parse(JSON.parse(intent.data));
+		return await fetchEventData(intent);
+	} catch (err) {
+		console.error("Error reading the event to edit:", err);
+		return null;
+	}
+};
+
+const handleEdit = async (request: Request, url: URL, intent: EditIntent): Promise<Response> => {
+	const returnHost = webHost(intent.return);
+	const data = returnHost ? await eventToEdit(intent) : null;
+	const language = requestLanguage(request, url);
+	const timezone = (data && majorityTimezone(data)) ?? "UTC";
+	const name = data ? renderEventTitle(data, language) : null;
+
+	return html(
+		renderDocument({
+			title: name ? `Edit ${name}` : "eventsl.ink",
+			language,
+			head: `\t\t<meta name="robots" content="noindex" />\n`,
+			body: renderEditPicker({
+				name,
+				details: data ? eventSummary(data, language, timezone) : [],
+				banner: data ? eventSplash(data, language) : null,
+				isNewEvent: !intent.at && !intent.url && !intent.data,
+				returnHost,
+				redirectables: returnHost ? getRedirectablesForIntent(intent) : [],
+			}),
+		}),
+	);
+};
+
 const handleHome = (url: URL): Response => {
 	const input = url.searchParams.get("link") ?? "";
 	const shareLink = inferShareLink(input, url.origin);
@@ -220,6 +264,9 @@ export default {
 
 		const intent = parseIntent(url);
 		if (intent) return handlePicker(request, url, intent);
+
+		const editIntent = parseEditIntent(url);
+		if (editIntent) return handleEdit(request, url, editIntent);
 
 		const indexIntent = parseIndexIntent(url);
 		if (indexIntent) return handleIndex(url, indexIntent);

@@ -20,10 +20,28 @@ const tryParseResourceUri = (uri: string) => {
 
 export const getRedirectablesForIntent = (intent: Intent | null): Redirectable[] => {
 	const intentType = intent?.type ?? null;
-	const at = intent?.type == "event" ? intent.at : undefined;
+	const at = intent?.type === "event" || intent?.type === "edit" ? intent.at : undefined;
 	const hasUrl = !!intent?.url;
 	const hasAt = !!at;
+	const hasData = intent?.type === "edit" && !!intent.data;
+	const isNewEvent = intent?.type === "edit" && !hasAt && !hasUrl && !hasData;
 	const { repo, collection, rkey } = tryParseResourceUri(at || "") || {};
+
+	const matchesSource = (source: string): boolean => {
+		const [sourceKey, sourceParams] = source.split("?");
+		if (sourceKey === "at" && hasAt) {
+			if (!sourceParams) return true;
+			const params = new URLSearchParams(sourceParams);
+			if (params.get("collection") !== collection) return false;
+			if (params.get("repo") && params.get("repo") !== repo) return false;
+			if (params.get("rkey") && params.get("rkey") !== rkey) return false;
+			return true;
+		}
+		if (sourceKey.startsWith("http")) return hasUrl;
+		if (sourceKey === "data") return hasData;
+		if (sourceKey === "new") return isNewEvent;
+		return false;
+	};
 
 	const replaceMap: Partial<Record<string, string>> = {
 		intent: intent ? new URLSearchParams(intent as Record<string, string>).toString() : "",
@@ -41,17 +59,8 @@ export const getRedirectablesForIntent = (intent: Intent | null): Redirectable[]
 				const [type, ...rest] = cap.split(":");
 				const args = rest.join(":");
 
-				if (type === "event" && intentType === "event") {
-					const [sourceKey, sourceParams] = args.split("?");
-					if (sourceKey === "at" && hasAt) {
-						if (!sourceParams) return true;
-						const params = new URLSearchParams(sourceParams);
-						if (params.get("collection") !== collection) return false;
-						if (params.get("repo") && params.get("repo") !== repo) return false;
-						if (params.get("rkey") && params.get("rkey") !== rkey) return false;
-						return true;
-					} else if (sourceKey.startsWith("http") && hasUrl) return true;
-				}
+				if (type === intentType && (type === "event" || type === "edit"))
+					return matchesSource(args);
 
 				if (type === "index" && intentType === "index") return args.startsWith("http") && hasUrl;
 

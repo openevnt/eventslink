@@ -10,7 +10,11 @@ export interface PickerOptions {
 	redirectables: Redirectable[];
 }
 
-const renderEvent = ({ name, details, banner }: PickerOptions): string => `
+export const renderEvent = ({
+	name,
+	details,
+	banner,
+}: Pick<PickerOptions, "name" | "details" | "banner">): string => `
 			<article class="event">
 				${
 					banner

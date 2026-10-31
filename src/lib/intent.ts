@@ -9,7 +9,16 @@ export type IndexIntent = {
 	url: string;
 };
 
-export type Intent = EventIntent | IndexIntent;
+export type EditIntent = {
+	type: "edit";
+	url?: string;
+	at?: string;
+	data?: string;
+	return: string;
+	state?: string;
+};
+
+export type Intent = EventIntent | IndexIntent | EditIntent;
 
 const eventSource = (params: URLSearchParams): EventIntent => {
 	let intent: EventIntent = {
@@ -32,6 +41,21 @@ export const parseCalendarIntent = (url: URL): EventIntent | null =>
 export const parseIndexIntent = (url: URL): IndexIntent | null => {
 	const source = url.searchParams.get("url");
 	return url.pathname === "/index" && source ? { type: "index", url: source } : null;
+};
+
+export const parseEditIntent = (url: URL): EditIntent | null => {
+	if (url.pathname !== "/edit") return null;
+	const params = url.searchParams;
+	const intent: EditIntent = {
+		...eventSource(params),
+		type: "edit",
+		return: params.get("return") ?? "",
+	};
+	const data = params.get("data");
+	const state = params.get("state");
+	if (data) intent.data = data;
+	if (state) intent.state = state;
+	return intent;
 };
 
 export const parseIntent = (url: URL): EventIntent | null => {
