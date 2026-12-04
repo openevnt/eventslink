@@ -36,6 +36,7 @@
 			"name": "Vantage",
 			"url": "https://vantage.tsx.lt",
 			"redirectTo": "https://vantage.tsx.lt/?{intent}",
+			"faviconUrl": "https://vantage.tsx.lt/icon.svg",
 			"capabilities": [
 				"home",
 				"event:at?collection=directory.evnt.event",
