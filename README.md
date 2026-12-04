@@ -93,4 +93,4 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm typecheck` runs `tsc`, and `pnpm deploy` publishes with wrangler.
+`pnpm typecheck` runs `tsc`.
