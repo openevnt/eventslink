@@ -67,6 +67,36 @@ export const fetchIndexEventCount = async (url: string): Promise<number | null> 
 	return index.next ? null : index.items.length;
 };
 
+const MAX_INDEX_PAGES = 10;
+
+/** Every event address in an index, following `next` and resolving relative addresses. */
+export const fetchIndexHrefs = async (indexUrl: string): Promise<string[] | null> => {
+	const hrefs = new Set<string>();
+	let page: string | undefined = indexUrl;
+
+	for (let count = 0; page && count < MAX_INDEX_PAGES; count++) {
+		const res = await fetch(page);
+		const index = res.ok
+			? ((await res.json()) as { version?: unknown; items?: unknown; next?: unknown })
+			: null;
+		if (index?.version !== 1 || !Array.isArray(index.items)) {
+			if (count === 0) return null;
+			break;
+		}
+
+		for (const item of index.items) {
+			const href = (item as { href?: unknown } | null)?.href;
+			if (typeof href === "string" && URL.canParse(href, page)) hrefs.add(new URL(href, page).href);
+		}
+
+		const next: unknown = index.next;
+		page =
+			typeof next === "string" && URL.canParse(next, page) ? new URL(next, page).href : undefined;
+	}
+
+	return [...hrefs];
+};
+
 export const fetchEventData = async (intent: {
 	at?: string;
 	url?: string;

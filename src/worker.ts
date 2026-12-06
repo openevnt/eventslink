@@ -4,16 +4,19 @@ import { OpenEvntValidator } from "@evnt/schema";
 import {
 	parseCalendarIntent,
 	parseEditIntent,
+	parseIndexCalendarIntent,
 	parseIndexIntent,
 	parseIntent,
 	type EditIntent,
 	type EventIntent,
 	type IndexIntent,
 } from "./lib/intent.ts";
-import { fetchEventData, fetchIndexEventCount } from "./lib/resolve-data.ts";
-import { getRedirectablesForIntent, type Redirectable } from "./utils/instance-list.ts";
+import { snapshotLinks, subscribeLinks } from "./lib/calendar-links.ts";
+import { fetchEventData, fetchIndexEventCount, fetchIndexHrefs } from "./lib/resolve-data.ts";
+import { getRedirectablesForIntent } from "./utils/instance-list.ts";
 import { inferShareLink } from "./utils/inferShareLink.ts";
-import { renderCalendar } from "./calendar.ts";
+import { calendarEntry, renderCalendar, type CalendarSource } from "./calendar.ts";
+import type { CalendarLinks } from "./render/calendar.ts";
 import { renderDocument } from "./render/document.ts";
 import { renderEditPicker } from "./render/edit.ts";
 import { renderHome } from "./render/home.ts";
@@ -53,11 +56,15 @@ const redirectScript = (intent: EventIntent): string => {
 	return `\t\t<script>try{var u=localStorage.getItem(${escapeScriptText(JSON.stringify(PREFERENCE_KEY))});if(u)location.replace(u+"?"+${escapeScriptText(JSON.stringify(query))})}catch(e){}</script>\n`;
 };
 
-const sourceQuery = (intent: EventIntent): string => {
+const sourceParams = (intent: EventIntent): URLSearchParams => {
 	const params = new URLSearchParams();
 	if (intent.at) params.set("at", intent.at);
 	if (intent.url) params.set("url", intent.url);
-	const query = params.toString();
+	return params;
+};
+
+const sourceQuery = (intent: EventIntent): string => {
+	const query = sourceParams(intent).toString();
 	return query ? `?${query}` : "";
 };
 
@@ -65,16 +72,20 @@ const sourceQuery = (intent: EventIntent): string => {
 const canonicalUrl = (origin: string, intent: EventIntent): string =>
 	`${origin}/e${sourceQuery(intent)}`;
 
-const calendarPath = (intent: EventIntent): string => `/e.ics${sourceQuery(intent)}`;
+const calendarPath = (intent: EventIntent, language: string): string => {
+	const params = sourceParams(intent);
+	params.set("language", language);
+	return `/e.ics?${params}`;
+};
 
-const calendarCard = (intent: EventIntent): Redirectable => ({
-	url: calendarPath(intent),
-	title: "Add to calendar",
-	label: "Download .ics",
-	faviconUrl:
-		"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%F0%9F%93%85</text></svg>",
-	faviconRadius: 0,
-});
+const indexCalendarPath = (indexUrl: string, language: string): string =>
+	`/index.ics?${new URLSearchParams({ url: indexUrl, language })}`;
+
+const indexName = (indexUrl: string): string =>
+	`Events from ${URL.canParse(indexUrl) ? new URL(indexUrl).host : indexUrl}`;
+
+const MAX_FEED_EVENTS = 200;
+const FEED_FETCH_BATCH = 10;
 
 const filenameHeader = (name: string): string => {
 	const slug =
@@ -83,8 +94,18 @@ const filenameHeader = (name: string): string => {
 			.replace(/[^a-z0-9]+/g, "-")
 			.replace(/^-|-$/g, "")
 			.slice(0, 60) || "event";
-	return `attachment; filename="${slug}.ics"; filename*=UTF-8''${encodeURIComponent(name)}.ics`;
+	return `inline; filename="${slug}.ics"; filename*=UTF-8''${encodeURIComponent(name)}.ics`;
 };
+
+// Safari on iPhone and iPad offers to add the event to Calendar when the file is inline, and saves it to Files when it is an attachment.
+const calendarResponse = (body: string, name: string): Response =>
+	new Response(body, {
+		headers: {
+			"Content-Type": "text/calendar; charset=utf-8",
+			"Content-Disposition": filenameHeader(name),
+			"Cache-Control": "public, max-age=300",
+		},
+	});
 
 const handleCalendar = async (
 	request: Request,
@@ -105,19 +126,49 @@ const handleCalendar = async (
 	const language = requestLanguage(request, url);
 	const name = renderEventTitle(data, language);
 
-	return new Response(
-		renderCalendar(data, {
+	return calendarResponse(
+		renderCalendar([{ data, uid: source, url: canonicalUrl(url.origin, intent) }], {
+			name,
 			language,
-			uid: source,
-			url: canonicalUrl(url.origin, intent),
 		}),
-		{
-			headers: {
-				"Content-Type": "text/calendar; charset=utf-8",
-				"Content-Disposition": filenameHeader(name),
-				"Cache-Control": "public, max-age=300",
-			},
-		},
+		name,
+	);
+};
+
+const handleIndexCalendar = async (
+	request: Request,
+	url: URL,
+	intent: IndexIntent,
+): Promise<Response> => {
+	let hrefs: string[] | null = null;
+	try {
+		hrefs = await fetchIndexHrefs(intent.url);
+	} catch (err) {
+		console.error("Error fetching index:", err);
+	}
+	if (!hrefs) return new Response("Index not found.", { status: 404 });
+
+	const sources: CalendarSource[] = [];
+	const wanted = hrefs.slice(0, MAX_FEED_EVENTS);
+	for (let offset = 0; offset < wanted.length; offset += FEED_FETCH_BATCH) {
+		const batch = wanted.slice(offset, offset + FEED_FETCH_BATCH);
+		const events = await Promise.allSettled(batch.map((href) => fetchEventData({ url: href })));
+		events.forEach((result, index) => {
+			const href = batch[index]!;
+			if (result.status === "rejected") console.error("Error fetching event:", href, result.reason);
+			else if (result.value)
+				sources.push({
+					data: result.value,
+					uid: href,
+					url: canonicalUrl(url.origin, { type: "event", url: href }),
+				});
+		});
+	}
+
+	const name = indexName(intent.url);
+	return calendarResponse(
+		renderCalendar(sources, { name, language: requestLanguage(request, url) }),
+		name,
 	);
 };
 
@@ -144,6 +195,22 @@ const handlePicker = async (request: Request, url: URL, intent: EventIntent): Pr
 	const description = details.join(" · ");
 	const canonical = canonicalUrl(url.origin, intent);
 
+	const entry = data
+		? calendarEntry(
+				{ data, uid: intent.at ?? intent.url ?? "", url: canonical },
+				language,
+				timezone,
+			)
+		: null;
+	const feedPath = calendarPath(intent, language);
+	const calendar: CalendarLinks | null = entry
+		? {
+				snapshot: snapshotLinks(entry, feedPath),
+				subscribe: subscribeLinks(url.origin + feedPath, entry.title),
+				copyUrl: url.origin + feedPath,
+			}
+		: null;
+
 	return html(
 		renderDocument({
 			title: name ?? "eventsl.ink",
@@ -153,7 +220,7 @@ const handlePicker = async (request: Request, url: URL, intent: EventIntent): Pr
 				redirectScript(intent) +
 				renderSourceLinks(canonical, intent) +
 				(data
-					? `\t\t<link rel="alternate" type="text/calendar" href="${calendarPath(intent)}" />\n` +
+					? `\t\t<link rel="alternate" type="text/calendar" href="${feedPath}" />\n` +
 						renderEventMeta({ data, language, timezone, isDiscord, description, canonical })
 					: ""),
 			body: renderPicker({
@@ -161,16 +228,14 @@ const handlePicker = async (request: Request, url: URL, intent: EventIntent): Pr
 				name,
 				details,
 				banner: data ? eventSplash(data, language) : null,
-				redirectables: [
-					...getRedirectablesForIntent(intent),
-					...(data ? [calendarCard(intent)] : []),
-				],
+				redirectables: getRedirectablesForIntent(intent),
+				calendar,
 			}),
 		}),
 	);
 };
 
-const handleIndex = async (url: URL, intent: IndexIntent): Promise<Response> => {
+const handleIndex = async (request: Request, url: URL, intent: IndexIntent): Promise<Response> => {
 	let count: number | null = null;
 	try {
 		count = await fetchIndexEventCount(intent.url);
@@ -178,10 +243,10 @@ const handleIndex = async (url: URL, intent: IndexIntent): Promise<Response> => 
 		console.error("Error fetching index:", err);
 	}
 
-	const host = URL.canParse(intent.url) ? new URL(intent.url).host : intent.url;
-	const name = `Events from ${host}`;
+	const name = indexName(intent.url);
 	const details = count === null ? [] : [count === 1 ? "1 event" : `${count} events`];
 	const canonical = `${url.origin}/index?${new URLSearchParams({ url: intent.url })}`;
+	const feedPath = indexCalendarPath(intent.url, requestLanguage(request, url));
 
 	return html(
 		renderDocument({
@@ -196,6 +261,11 @@ const handleIndex = async (url: URL, intent: IndexIntent): Promise<Response> => 
 				details,
 				banner: null,
 				redirectables: getRedirectablesForIntent(intent),
+				calendar: {
+					snapshot: [],
+					subscribe: subscribeLinks(url.origin + feedPath, name),
+					copyUrl: url.origin + feedPath,
+				},
 			}),
 		}),
 	);
@@ -262,6 +332,9 @@ export default {
 		const calendarIntent = parseCalendarIntent(url);
 		if (calendarIntent) return handleCalendar(request, url, calendarIntent);
 
+		const indexCalendarIntent = parseIndexCalendarIntent(url);
+		if (indexCalendarIntent) return handleIndexCalendar(request, url, indexCalendarIntent);
+
 		const intent = parseIntent(url);
 		if (intent) return handlePicker(request, url, intent);
 
@@ -269,7 +342,7 @@ export default {
 		if (editIntent) return handleEdit(request, url, editIntent);
 
 		const indexIntent = parseIndexIntent(url);
-		if (indexIntent) return handleIndex(url, indexIntent);
+		if (indexIntent) return handleIndex(request, url, indexIntent);
 
 		if (url.pathname === "/") return handleHome(url);
 

@@ -1,5 +1,6 @@
 import type { Redirectable } from "../utils/instance-list.ts";
 import { renderApplicationCards } from "./card.ts";
+import { renderCalendarLinks, type CalendarLinks } from "./calendar.ts";
 import { escapeHtml } from "./escape.ts";
 
 export interface PickerOptions {
@@ -8,6 +9,7 @@ export interface PickerOptions {
 	details: string[];
 	banner: { url: string; alt?: string } | null;
 	redirectables: Redirectable[];
+	calendar: CalendarLinks | null;
 }
 
 export const renderEvent = ({
@@ -46,7 +48,7 @@ export const renderPicker = (options: PickerOptions): string => `
 						? renderApplicationCards(options.redirectables)
 						: `<p class="empty">No app can open this link.</p>`
 				}
-			</section>`
+			</section>${options.calendar ? renderCalendarLinks(options.calendar) : ""}`
 					: `<p class="empty">No event in this link.</p>`
 			}
 

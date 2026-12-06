@@ -49,6 +49,9 @@ Example:
 
 - https://eventsl.ink/index?url=https://deniz.blue/events-data/index.json
 
+- Calendar file of an event: `/e.ics` (or `/event.ics`), with the same search parameters as `/e`, plus `language`
+- Calendar feed of every event in an index: `/index.ics?url=<index URL>`, also taking `language`. Follows `next`, skips events that fail to load, and stops at 200 events.
+
 - Edit an event: `/edit`
 
 Search parameters for edit links:

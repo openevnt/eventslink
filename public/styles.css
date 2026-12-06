@@ -104,6 +104,12 @@ a:hover {
 	font-weight: 600;
 }
 
+.section-note {
+	margin: -0.75rem 0 1rem;
+	color: var(--muted);
+	font-size: 0.875rem;
+}
+
 .note {
 	margin-top: 1.25rem;
 	color: var(--muted);
@@ -184,6 +190,31 @@ button:hover,
 	flex-wrap: wrap;
 	gap: 0.5rem;
 	margin-top: 0.75rem;
+}
+
+.button .external {
+	margin-left: 0.375rem;
+	vertical-align: -0.05em;
+}
+
+.copy {
+	display: inline-grid;
+	font-family: inherit;
+	text-align: center;
+}
+
+.copy > span {
+	grid-area: 1 / 1;
+	transition: opacity 0.15s;
+}
+
+.copy__done,
+.copy[data-copied] > :first-child {
+	opacity: 0;
+}
+
+.copy[data-copied] .copy__done {
+	opacity: 1;
 }
 
 .share-result {

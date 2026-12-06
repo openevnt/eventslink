@@ -101,6 +101,12 @@ export const renderSourceLinks = (
 export const renderEventTitle = (data: OpenEvnt, language: string): string =>
 	TranslationsUtil.translate(data.name, [language]) || "Event";
 
+/** The key of the translation the page shows as the name, which the calendar should use too. */
+export const eventTitleLanguage = (data: OpenEvnt, language: string): string => {
+	const title = renderEventTitle(data, language);
+	return Object.keys(data.name).find((key) => data.name[key] === title) ?? language;
+};
+
 /** The formatter leads with the event name, which every surface renders separately. */
 export const eventSummary = (data: OpenEvnt, language: string, timezone: string): string[] => {
 	const summary = new EmojiFormatter({
