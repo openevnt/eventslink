@@ -38,12 +38,6 @@ const eventSource = (params: URLSearchParams): EventIntent => {
 export const parseCalendarIntent = (url: URL): EventIntent | null =>
 	url.pathname === "/e.ics" || url.pathname === "/event.ics" ? eventSource(url.searchParams) : null;
 
-/** The calendar feed of an index, e.g. `/index.ics?url=…`. */
-export const parseIndexCalendarIntent = (url: URL): IndexIntent | null => {
-	const source = url.searchParams.get("url");
-	return url.pathname === "/index.ics" && source ? { type: "index", url: source } : null;
-};
-
 export const parseIndexIntent = (url: URL): IndexIntent | null => {
 	const source = url.searchParams.get("url");
 	return url.pathname === "/index" && source ? { type: "index", url: source } : null;
