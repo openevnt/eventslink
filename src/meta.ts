@@ -41,7 +41,7 @@ export const majorityTimezone = (event: OpenEvnt): string | null => {
 
 const splashComponent = (data: OpenEvnt) => {
 	const components = data.components?.filter(
-		(c): c is SplashMediaComponent => c.$type === "directory.evnt.component.splashMedia",
+		(c): c is SplashMediaComponent => c.$type === "directory.evnt.component.splashMedia#0",
 	);
 
 	return (
